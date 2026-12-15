@@ -149,7 +149,7 @@ function textOf(answer) {
   return answer.content.map(({ text }) => text).join("");
 }
 
-test("an agent is given the project tools, those of your own agent accounts and the merge of your ticket's pull request, and reads a ticket under a renewed sign-in", async (t) => {
+test("an agent is given the project tools, those of your own agent accounts, the merge of your ticket's pull request and the project's connectors, and reads a ticket under a renewed sign-in", async (t) => {
   const { site, grants } = await siteOf(t);
   const { home, file } = await signedInOf(t, site);
 
@@ -164,6 +164,10 @@ test("an agent is given the project tools, those of your own agent accounts and 
     "retry_paused_agent",
     "retire_credential",
     "merge_pull_request",
+    "list_connectors",
+    "read_connector_history",
+    "write_connector",
+    "remove_connector",
   ]) {
     assert.ok(names.includes(name), name);
   }
@@ -188,6 +192,21 @@ test("an agent listing repositories is told what pipelinesRunnable says", async 
     listing.description,
     /`pipelinesRunnable` whether they may be issued `chuggy\.github-workflow-runs`/u,
   );
+});
+
+test("an agent is told a connector write needs administer, and which connector tools only read", async (t) => {
+  const { site } = await siteOf(t);
+  const client = await clientOf(t, await homeOf(t), site);
+  const tools = new Map(
+    (await client.listTools()).tools.map((tool) => [tool.name, tool]),
+  );
+  for (const name of ["write_connector", "remove_connector"]) {
+    assert.match(tools.get(name).description, /needs `administer`/u, name);
+    assert.equal(tools.get(name).annotations.readOnlyHint, false, name);
+  }
+  for (const name of ["list_connectors", "read_connector_history"]) {
+    assert.equal(tools.get(name).annotations.readOnlyHint, true, name);
+  }
 });
 
 test("with no sign-in, a call answers a page whose answer signs the next call in", async (t) => {
